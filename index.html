@@ -287,31 +287,8 @@ function enableTouch() {
 }
 
 async function loadLandmarks() {
-  try {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 10000);
-    const q = `[out:json][timeout:15];(
-      nwr["tourism"="attraction"]["name"](around:20000,${S.lat},${S.lon});
-      nwr["man_made"="tower"]["name"](around:20000,${S.lat},${S.lon});
-      nwr["historic"~"monument|memorial|castle|fort"]["name"]["wikidata"](around:12000,${S.lat},${S.lon});
-      nwr["building"~"cathedral"]["name"]["wikidata"](around:15000,${S.lat},${S.lon});
-      nwr["leisure"="stadium"]["name"]["wikidata"](around:15000,${S.lat},${S.lon});
-      nwr["amenity"="university"]["name"]["wikidata"](around:15000,${S.lat},${S.lon});
-      nwr["wikidata"]["name"](around:3000,${S.lat},${S.lon});
-    );out center;`;
-    const r = await fetch('https://overpass-api.de/api/interpreter', {
-      method:'POST', body:'data='+encodeURIComponent(q),
-      signal: ac.signal
-    });
-    clearTimeout(timer);
-    if (!r.ok) throw r.status;
-    const d = await r.json();
-    processElements(d.elements);
-    if (S.landmarks.length === 0) useDemoData();
-  } catch(e) {
-    console.warn('Overpass unavailable, using demo data', e);
-    useDemoData();
-  }
+  // Demo mode — instant load, no API dependency
+  useDemoData();
 }
 
 function processElements(els) {
