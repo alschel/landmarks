@@ -438,7 +438,7 @@ function updateLabels(h) {
   const W = window.innerWidth;
   const H = window.innerHeight;
 
-  const vis = [];
+  let vis = [];
   for (const lm of S.landmarks) {
     let d = lm.brg - h;
     if (d > 180) d -= 360;
@@ -457,6 +457,14 @@ function updateLabels(h) {
     } else {
       lm.el.style.opacity = '0';
     }
+  }
+
+  // Max 7 on screen — stable selection via hash so labels don't flicker
+  if (vis.length > 7) {
+    vis.sort((a,b) => hashStr(a.lm.id) - hashStr(b.lm.id));
+    const hidden = vis.slice(7);
+    vis = vis.slice(0, 7);
+    for (const v of hidden) v.lm.el.style.opacity = '0';
   }
 
   vis.sort((a,b) => a.x - b.x);
