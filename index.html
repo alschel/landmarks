@@ -141,7 +141,7 @@ body {
 <script>
 const S = {
   heading: null, smoothHeading: null,
-  lat: null, lon: null,
+  lat: null, lon: null, alt: null,
   landmarks: [], FOV: 60,
   hasCompass: false, hasCamera: false,
   touchMode: false, running: false
@@ -149,27 +149,44 @@ const S = {
 
 const DIRS = ['N','NE','E','SE','S','SW','W','NW'];
 
-const DEMO = [
-  { name:'Кремль', lat:55.7520, lon:37.6175 },
-  { name:'Останкинская башня', lat:55.8197, lon:37.6117 },
-  { name:'МГУ', lat:55.7033, lon:37.5303 },
-  { name:'Москва-Сити', lat:55.7494, lon:37.5377 },
-  { name:'Храм Христа Спасителя', lat:55.7446, lon:37.6054 },
-  { name:'Собор Василия Блаженного', lat:55.7525, lon:37.6231 },
-  { name:'Большой театр', lat:55.7601, lon:37.6186 },
-  { name:'Новодевичий монастырь', lat:55.7263, lon:37.5564 },
-  { name:'ВДНХ', lat:55.8266, lon:37.6378 },
-  { name:'Лужники', lat:55.7155, lon:37.5537 },
-  { name:'Коломенское', lat:55.6672, lon:37.6706 },
-  { name:'Воробьёвы горы', lat:55.7105, lon:37.5422 },
-  { name:'Парк Горького', lat:55.7312, lon:37.6033 },
-  { name:'Третьяковская галерея', lat:55.7415, lon:37.6208 },
-  { name:'Котельническая высотка', lat:55.7474, lon:37.6426 },
-  { name:'Шуховская башня', lat:55.7189, lon:37.6109 },
-  { name:'Киевский вокзал', lat:55.7435, lon:37.5660 },
-  { name:'Северный речной вокзал', lat:55.8545, lon:37.4571 },
-  { name:'Царицыно', lat:55.6163, lon:37.6687 },
-  { name:'Кутузовская', lat:55.7398, lon:37.5340 },
+// Landmarks visible from the RAS viewpoint (Воробьёвы горы)
+// tier: 1 = iconic, 2 = major, 3 = notable
+const LANDMARKS = [
+  // Iconic — видны отовсюду
+  { name:'Кремль', lat:55.7520, lon:37.6175, tier:1 },
+  { name:'Останкинская башня', lat:55.8197, lon:37.6117, tier:1 },
+  { name:'МГУ', lat:55.7033, lon:37.5303, tier:1 },
+  { name:'Москва-Сити', lat:55.7494, lon:37.5377, tier:1 },
+  { name:'Храм Христа Спасителя', lat:55.7446, lon:37.6054, tier:1 },
+  // Сталинские высотки
+  { name:'Котельническая высотка', lat:55.7474, lon:37.6426, tier:2 },
+  { name:'МИД', lat:55.7479, lon:37.5832, tier:2 },
+  { name:'Гостиница «Украина»', lat:55.7510, lon:37.5618, tier:2 },
+  { name:'Высотка на Кудринской', lat:55.7641, lon:37.5812, tier:2 },
+  { name:'Высотка у Красных Ворот', lat:55.7695, lon:37.6498, tier:2 },
+  { name:'Гостиница «Ленинградская»', lat:55.7750, lon:37.6540, tier:2 },
+  // Крупные ориентиры
+  { name:'Лужники', lat:55.7155, lon:37.5537, tier:1 },
+  { name:'Собор Василия Блаженного', lat:55.7525, lon:37.6231, tier:1 },
+  { name:'Большой театр', lat:55.7601, lon:37.6186, tier:2 },
+  { name:'Новодевичий монастырь', lat:55.7263, lon:37.5564, tier:2 },
+  { name:'Парк Горького', lat:55.7312, lon:37.6033, tier:2 },
+  { name:'Шуховская башня', lat:55.7189, lon:37.6109, tier:2 },
+  { name:'Триумфальная арка', lat:55.7310, lon:37.5195, tier:3 },
+  { name:'Киевский вокзал', lat:55.7435, lon:37.5660, tier:3 },
+  // Дальние ориентиры
+  { name:'ВДНХ', lat:55.8266, lon:37.6378, tier:2 },
+  { name:'Коломенское', lat:55.6672, lon:37.6706, tier:3 },
+  { name:'Северный речной вокзал', lat:55.8545, lon:37.4571, tier:3 },
+  { name:'Царицыно', lat:55.6163, lon:37.6687, tier:3 },
+  // Ближние к смотровой
+  { name:'Президиум РАН', lat:55.7098, lon:37.5767, tier:2 },
+  { name:'Андреевский мост', lat:55.7225, lon:37.5811, tier:3 },
+  { name:'Воробьёвы горы', lat:55.7105, lon:37.5422, tier:2 },
+  { name:'Третьяковская галерея', lat:55.7415, lon:37.6208, tier:3 },
+  { name:'Нескучный сад', lat:55.7220, lon:37.5920, tier:3 },
+  { name:'Донской монастырь', lat:55.7139, lon:37.5985, tier:3 },
+  { name:'Газпром башня (Лахта-лайт)', lat:55.7498, lon:37.5395, tier:2 },
 ];
 
 async function startApp() {
@@ -214,7 +231,8 @@ async function startApp() {
     );
     S.lat = pos.coords.latitude;
     S.lon = pos.coords.longitude;
-    st.textContent = `GPS: ${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}`;
+    if (pos.coords.altitude !== null) S.alt = Math.round(pos.coords.altitude);
+    st.textContent = `GPS: ${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}` + (S.alt !== null ? ` ↑${S.alt}м` : '');
     gpsOk = true;
   } catch(e) {}
   // Fallback: IP geolocation
@@ -229,10 +247,10 @@ async function startApp() {
       }
     } catch(e) {}
   }
-  // Final fallback: Moscow
+  // Final fallback: viewpoint near RAS, Vorobyovy Gory
   if (!gpsOk) {
-    S.lat = 55.7558; S.lon = 37.6173;
-    st.textContent = 'Москва по умолчанию';
+    S.lat = 55.7105; S.lon = 37.5775; S.alt = 80;
+    st.textContent = 'Смотровая у РАН (по умолчанию)';
   }
   await new Promise(r => setTimeout(r, 600));
 
@@ -306,30 +324,13 @@ async function loadLandmarks() {
   useDemoData();
 }
 
-function processElements(els) {
-  const seen = new Set();
-  for (const el of els) {
-    const id = el.type+'/'+el.id;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const lat = el.lat ?? el.center?.lat;
-    const lon = el.lon ?? el.center?.lon;
-    const name = el.tags?.name;
-    if (!lat || !lon || !name) continue;
-    const dist = haversine(S.lat, S.lon, lat, lon);
-    const brg = bearing(S.lat, S.lon, lat, lon);
-    const major = dist > 3000 || el.tags.man_made === 'tower' || el.tags.tourism === 'attraction';
-    S.landmarks.push({ id, name, lat, lon, dist, brg, major, el: null });
-  }
-  S.landmarks.sort((a,b) => a.dist - b.dist);
-  if (S.landmarks.length > 80) S.landmarks.length = 80;
-}
 
 function useDemoData() {
-  for (const d of DEMO) {
+  for (const d of LANDMARKS) {
     const dist = haversine(S.lat, S.lon, d.lat, d.lon);
     const brg = bearing(S.lat, S.lon, d.lat, d.lon);
-    S.landmarks.push({ id:d.name, name:d.name, lat:d.lat, lon:d.lon, dist, brg, major:true, el:null });
+    const major = d.tier <= 1;
+    S.landmarks.push({ id:d.name, name:d.name, lat:d.lat, lon:d.lon, dist, brg, major, tier:d.tier, el:null });
   }
   S.landmarks.sort((a,b) => a.dist - b.dist);
 }
@@ -427,7 +428,7 @@ function tick() {
   if (S.heading !== null) {
     updateCompass(S.heading);
     updateLabels(S.heading);
-    document.getElementById('info-pos').textContent = `${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}`;
+    document.getElementById('info-pos').textContent = `${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}` + (S.alt !== null ? ` ↑${S.alt}м` : '');
     document.getElementById('info-cnt').textContent = `${S.landmarks.length} landmarks`;
   }
   requestAnimationFrame(tick);
