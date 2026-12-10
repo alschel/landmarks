@@ -189,7 +189,7 @@ async function startApp() {
     } else {
       window.addEventListener('deviceorientation', onOrientation);
     }
-    S.hasCompass = true;
+    // Don't set hasCompass=true yet — wait for actual event in onOrientation
   } catch(e) {
     S.hasCompass = false;
   }
@@ -223,13 +223,13 @@ async function startApp() {
   await loadLandmarks();
   st.classList.remove('loading');
 
-  if (!S.hasCompass) {
-    S.heading = 0; S.smoothHeading = 0;
-    S.touchMode = true;
-    enableTouch();
-  }
+  // Always start with touch/mouse input; compass overrides if events arrive
+  S.heading = 0; S.smoothHeading = 0;
+  S.touchMode = true;
+  enableTouch();
 
   document.getElementById('start-screen').hidden = true;
+  document.getElementById('start-screen').style.display = 'none';
   document.getElementById('compass-bar').hidden = false;
   document.getElementById('compass-ptr').hidden = false;
   document.getElementById('heading-box').hidden = false;
@@ -257,13 +257,11 @@ function onOrientation(e) {
     h = (360 - e.alpha) % 360;
   } else return;
 
-  if (S.smoothHeading === null) { S.smoothHeading = h; }
-  else {
-    let d = h - S.smoothHeading;
-    if (d > 180) d -= 360;
-    if (d < -180) d += 360;
-    S.smoothHeading = (S.smoothHeading + d * 0.15 + 360) % 360;
-  }
+  S.hasCompass = true;
+  let d = h - S.smoothHeading;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  S.smoothHeading = (S.smoothHeading + d * 0.15 + 360) % 360;
   S.heading = S.smoothHeading;
 }
 
