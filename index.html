@@ -207,29 +207,29 @@ async function startApp() {
 
   st.textContent = 'Геолокация…';
   let gpsOk = false;
+  const gpsErrors = [];
   // Try high accuracy first, then low accuracy fallback
   for (const ha of [true, false]) {
     if (gpsOk) break;
     try {
       const pos = await new Promise((ok, no) =>
-        navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy:ha, timeout:ha ? 6000 : 5000 })
+        navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy:ha, timeout:10000, maximumAge:60000 })
       );
       S.lat = pos.coords.latitude;
       S.lon = pos.coords.longitude;
       st.textContent = `GPS: ${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}`;
       gpsOk = true;
     } catch(e) {
-      if (e.code === 1) {
-        st.textContent = 'GPS: нет разрешения. Настройки → Конфиденциальность → Геолокация';
-        break; // Permission denied, retry won't help
-      }
+      const codes = {1:'DENIED',2:'UNAVAILABLE',3:'TIMEOUT'};
+      gpsErrors.push(`${ha?'HI':'LO'}:${codes[e.code]||e.code||e.message||e}`);
+      if (e.code === 1) break;
     }
   }
   if (!gpsOk) {
     S.lat = 55.7558; S.lon = 37.6173;
-    if (!st.textContent.includes('разрешения')) st.textContent = 'GPS недоступен, Москва по умолчанию';
+    st.textContent = `GPS: ${gpsErrors.join(', ')} — Москва по умолчанию`;
   }
-  await new Promise(r => setTimeout(r, gpsOk ? 400 : 1500));
+  await new Promise(r => setTimeout(r, gpsOk ? 400 : 2000));
 
   st.textContent = 'Загрузка ориентиров…'; st.classList.add('loading');
   await loadLandmarks();
