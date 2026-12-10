@@ -207,29 +207,34 @@ async function startApp() {
 
   st.textContent = 'Геолокация…';
   let gpsOk = false;
-  const gpsErrors = [];
-  // Try high accuracy first, then low accuracy fallback
-  for (const ha of [true, false]) {
-    if (gpsOk) break;
+  // Try GPS
+  try {
+    const pos = await new Promise((ok, no) =>
+      navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy:true, timeout:8000, maximumAge:60000 })
+    );
+    S.lat = pos.coords.latitude;
+    S.lon = pos.coords.longitude;
+    st.textContent = `GPS: ${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}`;
+    gpsOk = true;
+  } catch(e) {}
+  // Fallback: IP geolocation
+  if (!gpsOk) {
     try {
-      const pos = await new Promise((ok, no) =>
-        navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy:ha, timeout:10000, maximumAge:60000 })
-      );
-      S.lat = pos.coords.latitude;
-      S.lon = pos.coords.longitude;
-      st.textContent = `GPS: ${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}`;
-      gpsOk = true;
-    } catch(e) {
-      const codes = {1:'DENIED',2:'UNAVAILABLE',3:'TIMEOUT'};
-      gpsErrors.push(`${ha?'HI':'LO'}:${codes[e.code]||e.code||e.message||e}`);
-      if (e.code === 1) break;
-    }
+      const r = await fetch('https://ipapi.co/json/', {signal: AbortSignal.timeout(4000)});
+      const d = await r.json();
+      if (d.latitude && d.longitude) {
+        S.lat = d.latitude; S.lon = d.longitude;
+        st.textContent = `Локация по IP: ${d.city || ''} (${S.lat.toFixed(2)}, ${S.lon.toFixed(2)})`;
+        gpsOk = true;
+      }
+    } catch(e) {}
   }
+  // Final fallback: Moscow
   if (!gpsOk) {
     S.lat = 55.7558; S.lon = 37.6173;
-    st.textContent = `GPS: ${gpsErrors.join(', ')} — Москва по умолчанию`;
+    st.textContent = 'Москва по умолчанию';
   }
-  await new Promise(r => setTimeout(r, gpsOk ? 400 : 2000));
+  await new Promise(r => setTimeout(r, 600));
 
   st.textContent = 'Загрузка ориентиров…'; st.classList.add('loading');
   await loadLandmarks();
