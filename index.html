@@ -320,17 +320,68 @@ function enableTouch() {
 }
 
 async function loadLandmarks() {
-  // Demo mode — instant load, no API dependency
+  const R = 15000; // 15 km
+  const query = `[out:json][timeout:10];(
+    nwr["building"]["name"]["wikidata"](around:${R},${S.lat},${S.lon});
+    nwr["man_made"~"tower|mast"]["name"](around:${R},${S.lat},${S.lon});
+    nwr["tourism"~"attraction|museum|viewpoint"]["name"](around:${R},${S.lat},${S.lon});
+    nwr["historic"~"monument|memorial|castle"]["name"](around:${R},${S.lat},${S.lon});
+    nwr["leisure"="stadium"]["name"](around:${R},${S.lat},${S.lon});
+    nwr["building"~"cathedral|church"]["name"]["wikidata"](around:${R},${S.lat},${S.lon});
+  );out center;`;
+
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(query),
+      signal: AbortSignal.timeout(12000)
+    });
+    const data = await r.json();
+    if (data.elements && data.elements.length > 0) {
+      processOverpass(data.elements);
+      document.getElementById('status').textContent = `${S.landmarks.length} ориентиров (OSM)`;
+      return;
+    }
+  } catch(e) {
+    console.log('Overpass failed, using built-in data:', e);
+  }
   useDemoData();
+  document.getElementById('status').textContent = `${S.landmarks.length} ориентиров (встроенные)`;
 }
 
+function processOverpass(els) {
+  const seen = new Set();
+  // Built-in landmarks first (curated names + tiers)
+  for (const d of LANDMARKS) {
+    seen.add(d.name);
+    const dist = haversine(S.lat, S.lon, d.lat, d.lon);
+    const brg = bearing(S.lat, S.lon, d.lat, d.lon);
+    S.landmarks.push({ id:d.name, name:d.name, lat:d.lat, lon:d.lon, dist, brg, major: d.tier <= 1, el:null });
+  }
+  // Overpass results — skip duplicates
+  for (const el of els) {
+    const name = el.tags?.name;
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const lat = el.lat ?? el.center?.lat;
+    const lon = el.lon ?? el.center?.lon;
+    if (!lat || !lon) continue;
+    const dist = haversine(S.lat, S.lon, lat, lon);
+    const brg = bearing(S.lat, S.lon, lat, lon);
+    const t = el.tags || {};
+    const h = parseFloat(t.height) || parseFloat(t['building:levels']) * 3.5 || 0;
+    const major = h > 80 || t.man_made === 'tower' || t.tourism === 'attraction' || t.leisure === 'stadium';
+    S.landmarks.push({ id: el.type+'/'+el.id, name, lat, lon, dist, brg, major, el:null });
+  }
+  S.landmarks.sort((a,b) => a.dist - b.dist);
+  if (S.landmarks.length > 80) S.landmarks.length = 80;
+}
 
 function useDemoData() {
   for (const d of LANDMARKS) {
     const dist = haversine(S.lat, S.lon, d.lat, d.lon);
     const brg = bearing(S.lat, S.lon, d.lat, d.lon);
-    const major = d.tier <= 1;
-    S.landmarks.push({ id:d.name, name:d.name, lat:d.lat, lon:d.lon, dist, brg, major, tier:d.tier, el:null });
+    S.landmarks.push({ id:d.name, name:d.name, lat:d.lat, lon:d.lon, dist, brg, major: d.tier <= 1, el:null });
   }
   S.landmarks.sort((a,b) => a.dist - b.dist);
 }
